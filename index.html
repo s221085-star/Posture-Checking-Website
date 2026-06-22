@@ -4,18 +4,76 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>My Site - webdev01-team04</title>
-    <style>
-        body { font-family: sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; background: #f0f2f5; }
-        .box { text-align: center; padding: 2rem; background: white; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
-        h1 { color: #333; }
-        p { color: #666; }
-        .team { color: #007acc; font-weight: bold; }
-    </style>
 </head>
 <body>
-    <div class="box">
-        <h1>Hello, <span class="team">Team webdev01-team04</span>!</h1>
-        <p>Start editing <code>index.html</code> to build your website.</p>
-    </div>
+    <header class="hero">
+        <h1>Check Your Posture with Your Camera</h1>
+        <p class="tagline">Real-time feedback to keep your head up and shoulders back.</p>
+    </header>
+
+    <main class="container">
+        <section id="tracker" class="tracker-section">
+            <div class="video-wrapper">
+                <video id="webcam" autoplay playsinline muted></video>
+                <canvas id="output-canvas"></canvas>
+                <div id="camera-placeholder" class="camera-placeholder">
+                    <div class="placeholder-icon">📷</div>
+                    <p>Enable your camera to start checking your posture.</p>
+                    <button id="start-btn" class="cta-button">Start Camera</button>
+                </div>
+            </div>
+
+            <div class="dashboard">
+                <div id="status-badge" class="status-badge">Waiting for camera…</div>
+
+                <div class="metrics">
+                    <div class="metric-card" id="drop-metric">
+                        <div class="metric-label">Head Drop</div>
+                        <div class="metric-value" id="drop-value">--</div>
+                    </div>
+                    <div class="metric-card" id="angle-metric">
+                        <div class="metric-label">Neck Angle</div>
+                        <div class="metric-value" id="angle-value">--</div>
+                    </div>
+                    <div class="metric-card" id="shoulder-metric">
+                        <div class="metric-label">Shoulder Tilt</div>
+                        <div class="metric-value" id="shoulder-value">--</div>
+                    </div>
+                </div>
+
+                <div class="controls">
+                    <button id="stop-btn" class="secondary-button" disabled>Stop Camera</button>
+                    <button id="calibrate-btn" class="secondary-button" disabled>Calibrate Good Posture</button>
+                </div>
+
+                <p class="guide-note">
+                    Sit or stand so your upper body is visible. Click <strong>Calibrate Good Posture</strong> when sitting upright to set your personal baseline.
+                </p>
+            </div>
+        </section>
+
+        <section id="tips" class="info-section">
+            <div class="card tips-card">
+                <h2>Tips for Better Posture</h2>
+                <ul class="tips-list">
+                    <li>Keep your ears aligned above your shoulders.</li>
+                    <li>Relax your shoulders and keep them level.</li>
+                    <li>Position your screen at eye level.</li>
+                    <li>Take breaks every 20–30 minutes.</li>
+                </ul>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <p>© 2026 Posture Coach. Built with HTML, CSS, JavaScript, and MediaPipe.</p>
+    </footer>
+
+    <!-- MediaPipe Pose -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
+    <script type="module" src="./posture.js"></script>
 </body>
 </html>
