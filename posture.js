@@ -18,10 +18,6 @@ const issuesList = document.getElementById('issues-list');
 const cameraStatus = document.getElementById('camera-status');
 const cameraIcon = document.getElementById('camera-icon');
 const cameraText = document.getElementById('camera-text');
-const checklistStatus = document.getElementById('checklist-status');
-const checklistIcon = document.getElementById('checklist-icon');
-const checklistText = document.getElementById('checklist-text');
-const checklistInputs = document.querySelectorAll('#posture-checklist input[type="checkbox"]');
 
 let pose = null;
 let camera = null;
@@ -29,15 +25,6 @@ let isRunning = false;
 let baselineDrop = null;
 let baselineShoulderTilt = null;
 let latestMetrics = null;
-
-const CHECKLIST_LABELS = {
-    feet: 'Feet flat on the floor',
-    knees: 'Knees at or below hip level',
-    back: 'Lower back supported by the chair',
-    screen: 'Screen at eye level',
-    legs: 'Legs not crossed',
-    breaks: 'Take breaks every 20–30 minutes',
-};
 
 // Diagnostic logging to identify camera startup failures
 function logDiagnostics(label, data) {
@@ -98,19 +85,6 @@ function resetMetrics() {
     cameraStatus.className = 'sub-status';
     cameraIcon.textContent = '📷';
     cameraText.textContent = 'Camera check waiting…';
-    checklistStatus.className = 'sub-status';
-    checklistIcon.textContent = '✅';
-    checklistText.textContent = 'Checklist waiting…';
-}
-
-function getChecklistIssues() {
-    const issues = [];
-    checklistInputs.forEach((input) => {
-        if (!input.checked) {
-            issues.push(CHECKLIST_LABELS[input.dataset.key]);
-        }
-    });
-    return issues;
 }
 
 function evaluateCameraPosture(metrics) {
@@ -130,12 +104,11 @@ function evaluateCameraPosture(metrics) {
     return issues;
 }
 
-function updateOverallScore(cameraIssues, checklistIssues) {
+function updateOverallScore(cameraIssues) {
     overallScore.classList.remove('hidden');
 
     const cameraActive = isRunning && latestMetrics !== null;
     const cameraGood = cameraIssues.length === 0;
-    const checklistGood = checklistIssues.length === 0;
 
     if (cameraActive) {
         cameraStatus.className = 'sub-status ' + (cameraGood ? 'good' : 'bad');
@@ -149,23 +122,14 @@ function updateOverallScore(cameraIssues, checklistIssues) {
         cameraText.textContent = isRunning ? 'Waiting for pose…' : 'Camera not active';
     }
 
-    checklistStatus.className = 'sub-status ' + (checklistGood ? 'good' : 'bad');
-    checklistIcon.textContent = checklistGood ? '✅' : '⚠️';
-    checklistText.textContent = checklistGood
-        ? 'Checklist passed'
-        : `Checklist: ${checklistIssues.length} issue${checklistIssues.length > 1 ? 's' : ''}`;
-
-    const allIssues = [...cameraIssues, ...checklistIssues];
-    const overallGood = (!cameraActive || cameraGood) && checklistGood;
-
-    if (overallGood) {
+    if (!cameraActive || cameraGood) {
         overallVerdict.textContent = 'Good Posture';
         overallVerdict.className = 'overall-verdict good';
         issuesList.innerHTML = '';
     } else {
         overallVerdict.textContent = 'Bad Posture';
         overallVerdict.className = 'overall-verdict bad';
-        issuesList.innerHTML = allIssues.map((issue) => `<li>${issue}</li>`).join('');
+        issuesList.innerHTML = cameraIssues.map((issue) => `<li>${issue}</li>`).join('');
     }
 }
 
@@ -296,10 +260,9 @@ function updateDashboard(metrics) {
     }
 
     const cameraIssues = evaluateCameraPosture(metrics);
-    const checklistIssues = getChecklistIssues();
-    updateOverallScore(cameraIssues, checklistIssues);
+    updateOverallScore(cameraIssues);
 
-    if (cameraIssues.length === 0 && checklistIssues.length === 0) {
+    if (cameraIssues.length === 0) {
         updateStatus('success', 'Good posture');
     } else {
         updateStatus('warning', 'Head up — straighten your posture');
@@ -477,26 +440,10 @@ calibrateBtn.addEventListener('click', () => {
     }
 });
 
-checklistInputs.forEach((input) => {
-    input.addEventListener('change', () => {
-        if (latestMetrics) {
-            updateDashboard(latestMetrics);
-        } else {
-            const checklistIssues = getChecklistIssues();
-            updateOverallScore([], checklistIssues);
-            if (checklistIssues.length === 0) {
-                updateStatus('success', 'Good posture');
-            } else {
-                updateStatus('warning', 'Head up — straighten your posture');
-            }
-        }
-    });
-});
-
 logDiagnostics('Event listeners attached', null);
 
 initPose().catch(console.error);
 
-// Initial evaluation based on default checklist state (camera not active yet)
-updateOverallScore([], getChecklistIssues());
+// Initial score state (camera not active yet)
+updateOverallScore([]);
 
