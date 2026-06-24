@@ -12,17 +12,47 @@ const shoulderValue = document.getElementById('shoulder-value');
 const dropMetric = document.getElementById('drop-metric');
 const angleMetric = document.getElementById('angle-metric');
 const shoulderMetric = document.getElementById('shoulder-metric');
+const overallScore = document.getElementById('overall-score');
+const overallVerdict = document.getElementById('overall-verdict');
+const issuesList = document.getElementById('issues-list');
+const cameraStatus = document.getElementById('camera-status');
+const cameraIcon = document.getElementById('camera-icon');
+const cameraText = document.getElementById('camera-text');
+const checklistStatus = document.getElementById('checklist-status');
+const checklistIcon = document.getElementById('checklist-icon');
+const checklistText = document.getElementById('checklist-text');
+const checklistInputs = document.querySelectorAll('#posture-checklist input[type="checkbox"]');
 
 let pose = null;
 let camera = null;
 let isRunning = false;
 let baselineDrop = null;
 let baselineShoulderTilt = null;
+let latestMetrics = null;
+
+const CHECKLIST_LABELS = {
+    feet: 'Feet flat on the floor',
+    knees: 'Knees at or below hip level',
+    back: 'Lower back supported by the chair',
+    screen: 'Screen at eye level',
+    legs: 'Legs not crossed',
+    breaks: 'Take breaks every 20–30 minutes',
+};
 
 // Diagnostic logging to identify camera startup failures
 function logDiagnostics(label, data) {
     console.log(`[PostureCoach] ${label}:`, data);
 }
+
+window.addEventListener('error', (event) => {
+    console.error('[PostureCoach] Global error:', event.error);
+    updateStatus('warning', `Error: ${event.message}`);
+});
+
+window.addEventListener('unhandledrejection', (event) => {
+    console.error('[PostureCoach] Unhandled promise rejection:', event.reason);
+    updateStatus('warning', `Error: ${event.reason}`);
+});
 
 logDiagnostics('Script loaded', {
     hasPose: typeof window.Pose === 'function',
@@ -61,6 +91,82 @@ function resetMetrics() {
     dropMetric.className = 'metric-card';
     angleMetric.className = 'metric-card';
     shoulderMetric.className = 'metric-card';
+    overallScore.classList.add('hidden');
+    overallVerdict.className = 'overall-verdict';
+    overallVerdict.textContent = '—';
+    issuesList.innerHTML = '';
+    cameraStatus.className = 'sub-status';
+    cameraIcon.textContent = '📷';
+    cameraText.textContent = 'Camera check waiting…';
+    checklistStatus.className = 'sub-status';
+    checklistIcon.textContent = '✅';
+    checklistText.textContent = 'Checklist waiting…';
+}
+
+function getChecklistIssues() {
+    const issues = [];
+    checklistInputs.forEach((input) => {
+        if (!input.checked) {
+            issues.push(CHECKLIST_LABELS[input.dataset.key]);
+        }
+    });
+    return issues;
+}
+
+function evaluateCameraPosture(metrics) {
+    const issues = [];
+    const dropBaseline = baselineDrop !== null ? baselineDrop : 0;
+    const tiltBaseline = baselineShoulderTilt !== null ? baselineShoulderTilt : 0;
+
+    if (metrics.normalizedDrop > dropBaseline + DROP_THRESHOLD) {
+        issues.push('Head dropped forward');
+    }
+    if (metrics.normalizedTilt > tiltBaseline + SHOULDER_TILT_THRESHOLD) {
+        issues.push('Shoulders not level');
+    }
+    if (metrics.neckAngle < NECK_ANGLE_THRESHOLD) {
+        issues.push('Neck bent too far forward');
+    }
+    return issues;
+}
+
+function updateOverallScore(cameraIssues, checklistIssues) {
+    overallScore.classList.remove('hidden');
+
+    const cameraActive = isRunning && latestMetrics !== null;
+    const cameraGood = cameraIssues.length === 0;
+    const checklistGood = checklistIssues.length === 0;
+
+    if (cameraActive) {
+        cameraStatus.className = 'sub-status ' + (cameraGood ? 'good' : 'bad');
+        cameraIcon.textContent = cameraGood ? '✅' : '⚠️';
+        cameraText.textContent = cameraGood
+            ? 'Camera check passed'
+            : `Camera check: ${cameraIssues.length} issue${cameraIssues.length > 1 ? 's' : ''}`;
+    } else {
+        cameraStatus.className = 'sub-status';
+        cameraIcon.textContent = '📷';
+        cameraText.textContent = isRunning ? 'Waiting for pose…' : 'Camera not active';
+    }
+
+    checklistStatus.className = 'sub-status ' + (checklistGood ? 'good' : 'bad');
+    checklistIcon.textContent = checklistGood ? '✅' : '⚠️';
+    checklistText.textContent = checklistGood
+        ? 'Checklist passed'
+        : `Checklist: ${checklistIssues.length} issue${checklistIssues.length > 1 ? 's' : ''}`;
+
+    const allIssues = [...cameraIssues, ...checklistIssues];
+    const overallGood = (!cameraActive || cameraGood) && checklistGood;
+
+    if (overallGood) {
+        overallVerdict.textContent = 'Good Posture';
+        overallVerdict.className = 'overall-verdict good';
+        issuesList.innerHTML = '';
+    } else {
+        overallVerdict.textContent = 'Bad Posture';
+        overallVerdict.className = 'overall-verdict bad';
+        issuesList.innerHTML = allIssues.map((issue) => `<li>${issue}</li>`).join('');
+    }
 }
 
 function drawPoint(x, y, color, radius = 6) {
@@ -94,7 +200,14 @@ function calculateMetrics(landmarks) {
     const leftEar = getLandmark(landmarks, 7);
     const rightEar = getLandmark(landmarks, 8);
 
+    logDiagnostics('Landmark visibility', {
+        nose: nose ? nose.visibility : null,
+        leftShoulder: leftShoulder ? leftShoulder.visibility : null,
+        rightShoulder: rightShoulder ? rightShoulder.visibility : null,
+    });
+
     if (!landmarkVisible(nose) || !landmarkVisible(leftShoulder) || !landmarkVisible(rightShoulder)) {
+        logDiagnostics('Metrics skipped', { reason: 'required landmarks not visible' });
         return null;
     }
 
@@ -170,27 +283,26 @@ function updateDashboard(metrics) {
     const dropBaseline = baselineDrop !== null ? baselineDrop : 0;
     const tiltBaseline = baselineShoulderTilt !== null ? baselineShoulderTilt : 0;
 
-    let isBad = false;
-
     if (normalizedDrop > dropBaseline + DROP_THRESHOLD) {
         dropMetric.classList.add('alert');
-        isBad = true;
     }
 
     if (normalizedTilt > tiltBaseline + SHOULDER_TILT_THRESHOLD) {
         shoulderMetric.classList.add('warning');
-        isBad = true;
     }
 
     if (neckAngle < NECK_ANGLE_THRESHOLD) {
         angleMetric.classList.add('warning');
-        isBad = true;
     }
 
-    if (isBad) {
-        updateStatus('warning', 'Head up — straighten your posture');
-    } else {
+    const cameraIssues = evaluateCameraPosture(metrics);
+    const checklistIssues = getChecklistIssues();
+    updateOverallScore(cameraIssues, checklistIssues);
+
+    if (cameraIssues.length === 0 && checklistIssues.length === 0) {
         updateStatus('success', 'Good posture');
+    } else {
+        updateStatus('warning', 'Head up — straighten your posture');
     }
 }
 
@@ -199,8 +311,9 @@ function onResults(results) {
     canvasCtx.save();
     canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
 
-    if (results.poseLandmarks) {
+    if (results.poseLandmarks && results.poseLandmarks.length > 0) {
         const landmarks = results.poseLandmarks;
+        logDiagnostics('Pose landmarks received', { count: landmarks.length });
 
         window.drawConnectors(canvasCtx, landmarks, window.POSE_CONNECTIONS, {
             color: 'rgba(0, 114, 255, 0.5)',
@@ -214,11 +327,18 @@ function onResults(results) {
 
         const metrics = calculateMetrics(landmarks);
         if (metrics) {
+            latestMetrics = metrics;
             drawPoseOverlay(metrics);
             updateDashboard(metrics);
+            if (statusBadge.textContent === 'Waiting for pose detection…') {
+                updateStatus('', 'Analyzing posture…');
+            }
         } else {
+            latestMetrics = null;
             updateStatus('', 'Move back so shoulders and face are visible');
         }
+    } else {
+        logDiagnostics('No pose landmarks in results', results);
     }
 
     canvasCtx.restore();
@@ -272,7 +392,13 @@ async function startCamera() {
         startBtn.disabled = true;
         stopBtn.disabled = false;
         calibrateBtn.disabled = false;
-        updateStatus('', 'Analyzing posture…');
+        updateStatus('', 'Waiting for pose detection…');
+
+        setTimeout(() => {
+            if (dropValue.textContent === '--') {
+                updateStatus('warning', 'No pose detected. Check camera view and lighting.');
+            }
+        }, 5000);
     } catch (error) {
         console.error('Camera error:', error);
         logDiagnostics('Camera start failed', {
@@ -302,7 +428,22 @@ async function stopCamera() {
 }
 
 function calibrate() {
-    if (!isRunning) return;
+    logDiagnostics('Calibrate clicked', {
+        isRunning,
+        disabled: calibrateBtn.disabled,
+        dropText: dropValue.textContent,
+        tiltText: shoulderValue.textContent,
+    });
+
+    if (!isRunning) {
+        logDiagnostics('Calibration skipped', { reason: 'camera not running' });
+        return;
+    }
+
+    if (calibrateBtn.disabled) {
+        logDiagnostics('Calibration skipped', { reason: 'button disabled' });
+        return;
+    }
 
     const currentDrop = parseFloat(dropValue.textContent);
     const currentTilt = parseFloat(shoulderValue.textContent);
@@ -311,12 +452,16 @@ function calibrate() {
         baselineDrop = currentDrop;
         baselineShoulderTilt = currentTilt;
         updateStatus('success', 'Good posture calibrated');
+        logDiagnostics('Calibration succeeded', { baselineDrop, baselineShoulderTilt });
 
         const originalText = calibrateBtn.textContent;
         calibrateBtn.textContent = 'Calibrated ✓';
         setTimeout(() => {
             calibrateBtn.textContent = originalText;
         }, 1500);
+    } else {
+        logDiagnostics('Calibration failed', { currentDrop, currentTilt });
+        updateStatus('warning', 'Wait for posture data before calibrating');
     }
 }
 
@@ -325,8 +470,33 @@ startBtn.addEventListener('click', () => {
     startCamera();
 });
 stopBtn.addEventListener('click', stopCamera);
-calibrateBtn.addEventListener('click', calibrate);
+calibrateBtn.addEventListener('click', () => {
+    calibrate();
+    if (latestMetrics) {
+        updateDashboard(latestMetrics);
+    }
+});
+
+checklistInputs.forEach((input) => {
+    input.addEventListener('change', () => {
+        if (latestMetrics) {
+            updateDashboard(latestMetrics);
+        } else {
+            const checklistIssues = getChecklistIssues();
+            updateOverallScore([], checklistIssues);
+            if (checklistIssues.length === 0) {
+                updateStatus('success', 'Good posture');
+            } else {
+                updateStatus('warning', 'Head up — straighten your posture');
+            }
+        }
+    });
+});
+
 logDiagnostics('Event listeners attached', null);
 
 initPose().catch(console.error);
+
+// Initial evaluation based on default checklist state (camera not active yet)
+updateOverallScore([], getChecklistIssues());
 

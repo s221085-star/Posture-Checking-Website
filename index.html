@@ -26,6 +26,23 @@
             <div class="dashboard">
                 <div id="status-badge" class="status-badge">Waiting for camera…</div>
 
+                <div id="overall-score" class="overall-score hidden">
+                    <div class="overall-label">Overall Posture</div>
+                    <div id="overall-verdict" class="overall-verdict">—</div>
+                    <ul id="issues-list" class="issues-list"></ul>
+                </div>
+
+                <div class="sub-statuses">
+                    <div id="camera-status" class="sub-status">
+                        <span class="sub-status-icon" id="camera-icon">📷</span>
+                        <span id="camera-text">Camera check waiting…</span>
+                    </div>
+                    <div id="checklist-status" class="sub-status">
+                        <span class="sub-status-icon" id="checklist-icon">✅</span>
+                        <span id="checklist-text">Checklist waiting…</span>
+                    </div>
+                </div>
+
                 <div class="metrics">
                     <div class="metric-card" id="drop-metric">
                         <div class="metric-label">Head Drop</div>
@@ -52,6 +69,21 @@
             </div>
         </section>
 
+        <section id="checklist" class="info-section">
+            <div class="card checklist-card">
+                <h2>Posture Checklist</h2>
+                <p class="checklist-intro">Check the items that match your current setup. Based on <a href="https://medlineplus.gov/guidetogoodposture.html" target="_blank" rel="noopener noreferrer">MedlinePlus Guide to Good Posture</a>.</p>
+                <ul class="checklist-list" id="posture-checklist">
+                    <li><label><input type="checkbox" data-key="feet" checked> Feet flat on the floor</label></li>
+                    <li><label><input type="checkbox" data-key="knees" checked> Knees at or below hip level</label></li>
+                    <li><label><input type="checkbox" data-key="back" checked> Lower back supported by the chair</label></li>
+                    <li><label><input type="checkbox" data-key="screen" checked> Screen at eye level</label></li>
+                    <li><label><input type="checkbox" data-key="legs" checked> Legs not crossed</label></li>
+                    <li><label><input type="checkbox" data-key="breaks" checked> Take breaks every 20–30 minutes</label></li>
+                </ul>
+            </div>
+        </section>
+
         <section id="tips" class="info-section">
             <div class="card tips-card">
                 <h2>Tips for Better Posture</h2>
@@ -61,6 +93,17 @@
                     <li>Position your screen at eye level.</li>
                     <li>Take breaks every 20–30 minutes.</li>
                 </ul>
+            </div>
+            <div class="card guide-card">
+                <h2>How to Sit Properly</h2>
+                <ol class="steps">
+                    <li>Sit up straight with your back against the chair.</li>
+                    <li>Keep your feet flat on the floor and knees at or below hip level.</li>
+                    <li>Support your lower back with a cushion if needed.</li>
+                    <li>Keep your shoulders back and relaxed.</li>
+                    <li>Place your screen at eye level to avoid looking down.</li>
+                    <li>Stand up and move around every 20–30 minutes.</li>
+                </ol>
             </div>
         </section>
     </main>
